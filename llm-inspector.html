@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Content Inspector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #ff6b6b 0%, #4ecdc4 100%);
+            padding: 30px;
+            text-align: center;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.8);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .section-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .textarea-container {
+            position: relative;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 200px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.3);
+        }
+
+        .output-box {
+            min-height: 300px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            background: #f8f9fa;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #00b894 0%, #00cec9 100%);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #fdcb6e 0%, #e17055 100%);
+            color: white;
+        }
+
+        .btn-info {
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .report-box {
+            background: #f1f3f4;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 5px solid #667eea;
+        }
+
+        .highlight-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 10px;
+            border-radius: 5px;
+            background: white;
+            border: 1px solid #e0e0e0;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+        }
+
+        /* Character highlight styles */
+        .highlight-non-printable { background-color: #ff6b6b; color: white; padding: 2px 4px; border-radius: 3px; }
+        .highlight-zero-width { background-color: #4ecdc4; color: white; padding: 2px 4px; border-radius: 3px; }
+        .highlight-unicode-space { background-color: #ff9f43; color: white; padding: 2px 4px; border-radius: 3px; }
+        .highlight-em-dash { background-color: #a55eea; color: white; padding: 2px 4px; border-radius: 3px; }
+        .highlight-control { background-color: #26de81; color: white; padding: 2px 4px; border-radius: 3px; }
+        .highlight-llm-buzzword { background-color: #fd79a8; color: white; padding: 2px 4px; border-radius: 3px; }
+        .highlight-url { background-color: #74b9ff; color: white; padding: 2px 4px; border-radius: 3px; }
+        .highlight-placeholder { background-color: #ffeaa7; color: black; padding: 2px 4px; border-radius: 3px; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-item {
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .source-list {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .source-item {
+            padding: 8px;
+            border-bottom: 1px solid #f0f0f0;
+            word-break: break-all;
+        }
+
+        .source-item.verified {
+            color: #00b894;
+        }
+
+        .source-item.error {
+            color: #e17055;
+        }
+
+        .tooltip {
+            position: relative;
+            cursor: help;
+        }
+
+        .tooltip:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 LLM Content Inspector</h1>
+            <p>Advanced detection tool for hidden characters, Unicode anomalies, and LLM-generated content patterns</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Input Section -->
+            <div class="section">
+                <div class="section-title">📝 Input Text</div>
+                <div class="textarea-container">
+                    <textarea id="inputText" placeholder="Paste your LLM content here for analysis...
+
+Example text with hidden characters:
+This text has invisible‌ characters and may contain​ zero-width spaces.
+It might also have suspicious LLM patterns like 'I don't have personal opinions' or 'It's important to note that'.
+URLs like https://example.com will also be detected."></textarea>
+                </div>
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="analyzeText()">🔬 Analyze Content</button>
+                    <button class="btn btn-secondary" onclick="removeHighlights()">🧹 Remove Hidden Characters</button>
+                    <button class="btn btn-warning" onclick="clearAll()">🗑️ Clear All</button>
+                </div>
+            </div>
+
+            <!-- Legend Section -->
+            <div class="section">
+                <div class="section-title">🎨 Highlight Legend</div>
+                <div class="highlight-legend">
+                    <div class="legend-item">
+                        <div class="legend-color highlight-non-printable"></div>
+                        <span>Non-Printable</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color highlight-zero-width"></div>
+                        <span>Zero-Width</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color highlight-unicode-space"></div>
+                        <span>Unicode Spaces</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color highlight-em-dash"></div>
+                        <span>Em Dashes & Special</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color highlight-control"></div>
+                        <span>Control Characters</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color highlight-llm-buzzword"></div>
+                        <span>LLM Buzzwords</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color highlight-url"></div>
+                        <span>URLs</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color highlight-placeholder"></div>
+                        <span>Placeholder Characters</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Output Section -->
+            <div class="section">
+                <div class="section-title">📊 Analysis Output</div>
+                <div class="output-box" id="outputText">Analysis results will appear here...</div>
+                <div class="button-group">
+                    <button class="btn btn-success" onclick="copyOutput()">📋 Copy Output</button>
+                    <button class="btn btn-info" onclick="verifyUrls()">🔗 Verify URLs</button>
+                    <button class="btn btn-info" onclick="copySources()">📎 Copy Sources</button>
+                </div>
+            </div>
+
+            <!-- Statistics Section -->
+            <div class="section">
+                <div class="section-title">📈 Analysis Statistics</div>
+                <div class="stats-grid" id="statisticsGrid">
+                    <!-- Statistics will be populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Sources & Verification Section -->
+            <div class="section">
+                <div class="section-title">🔗 Detected Sources & Verification</div>
+                <div class="source-list" id="sourcesList">
+                    No sources detected yet.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Comprehensive character detection database
+        const INVISIBLE_CHARS = {
+            // Control characters
+            '\u0009': { name: 'TAB', description: 'Character Tabulation (Tab)', category: 'control' },
+            '\u000A': { name: 'LF', description: 'Line Feed', category: 'control' },
+            '\u000B': { name: 'VT', description: 'Line Tabulation (Vertical Tab)', category: 'control' },
+            '\u000C': { name: 'FF', description: 'Form Feed', category: 'control' },
+            '\u000D': { name: 'CR', description: 'Carriage Return', category: 'control' },
+            
+            // Zero-width characters
+            '\u200B': { name: 'ZWSP', description: 'Zero Width Space', category: 'zero-width' },
+            '\u200C': { name: 'ZWNJ', description: 'Zero Width Non-Joiner', category: 'zero-width' },
+            '\u200D': { name: 'ZWJ', description: 'Zero Width Joiner', category: 'zero-width' },
+            '\u2060': { name: 'WJ', description: 'Word Joiner', category: 'zero-width' },
+            '\uFEFF': { name: 'BOM', description: 'Zero Width No-Break Space (BOM)', category: 'zero-width' },
+            
+            // Unicode spaces
+            '\u00A0': { name: 'NBSP', description: 'No-Break Space', category: 'unicode-space' },
+            '\u2000': { name: 'NQSP', description: 'En Quad', category: 'unicode-space' },
+            '\u2001': { name: 'MQSP', description: 'Em Quad', category: 'unicode-space' },
+            '\u2002': { name: 'ENSP', description: 'En Space', category: 'unicode-space' },
+            '\u2003': { name: 'EMSP', description: 'Em Space', category: 'unicode-space' },
+            '\u2004': { name: '3/M', description: 'Three-Per-Em Space', category: 'unicode-space' },
+            '\u2005': { name: '4/M', description: 'Four-Per-Em Space', category: 'unicode-space' },
+            '\u2006': { name: '6/M', description: 'Six-Per-Em Space', category: 'unicode-space' },
+            '\u2007': { name: 'FSP', description: 'Figure Space', category: 'unicode-space' },
+            '\u2008': { name: 'PSP', description: 'Punctuation Space', category: 'unicode-space' },
+            '\u2009': { name: 'THSP', description: 'Thin Space', category: 'unicode-space' },
+            '\u200A': { name: 'HSP', description: 'Hair Space', category: 'unicode-space' },
+            '\u202F': { name: 'NNBSP', description: 'Narrow No-Break Space', category: 'unicode-space' },
+            '\u205F': { name: 'MMSP', description: 'Medium Mathematical Space', category: 'unicode-space' },
+            '\u3000': { name: 'IDSP', description: 'Ideographic Space', category: 'unicode-space' },
+            
+            // Bidirectional marks
+            '\u200E': { name: 'LRM', description: 'Left-to-Right Mark', category: 'control' },
+            '\u200F': { name: 'RLM', description: 'Right-to-Left Mark', category: 'control' },
+            '\u061C': { name: 'ALM', description: 'Arabic Letter Mark', category: 'control' },
+            
+            // Invisible operators
+            '\u2061': { name: 'FUNC', description: 'Function Application', category: 'control' },
+            '\u2062': { name: '×', description: 'Invisible Times', category: 'control' },
+            '\u2063': { name: 'SEP', description: 'Invisible Separator', category: 'control' },
+            '\u2064': { name: '+', description: 'Invisible Plus', category: 'control' },
+            
+            // Special characters
+            '\u00AD': { name: 'SHY', description: 'Soft Hyphen', category: 'special' },
+            '\u034F': { name: 'CGJ', description: 'Combining Grapheme Joiner', category: 'special' },
+            '\u115F': { name: 'HCF', description: 'Hangul Choseong Filler', category: 'placeholder' },
+            '\u1160': { name: 'HJF', description: 'Hangul Jungseong Filler', category: 'placeholder' },
+            '\u3164': { name: 'HF', description: 'Hangul Filler', category: 'placeholder' },
+            '\uFFA0': { name: 'HHF', description: 'Halfwidth Hangul Filler', category: 'placeholder' },
+            '\uFFFC': { name: 'OBJ', description: 'Object Replacement Character', category: 'placeholder' }
+        };
+
+        // LLM buzzwords and patterns
+        const LLM_PATTERNS = [
+            // Common AI assistant phrases
+            "I don't have personal opinions",
+            "I don't have personal experiences",
+            "I can't have preferences",
+            "As an AI language model",
+            "As an AI assistant",
+            "I'm an AI and",
+            "I don't have feelings",
+            "I don't have emotions",
+            "I can't provide personal anecdotes",
+            "I don't have access to real-time",
+            "I cannot browse the internet",
+            "My training data",
+            "As of my last update",
+            
+            // Hedging language
+            "It's important to note that",
+            "It should be noted that",
+            "It's worth mentioning",
+            "Additionally",
+            "Furthermore",
+            "Moreover",
+            "In conclusion",
+            "To summarize",
+            "In summary",
+            "Generally speaking",
+            "Typically",
+            "Usually",
+            "Often",
+            "Frequently",
+            "Commonly",
+            "Arguably",
+            "Potentially",
+            "Presumably",
+            "Conceivably",
+            
+            // Balanced viewpoint phrases
+            "On one hand",
+            "On the other hand",
+            "While it's true that",
+            "However, it's also important",
+            "Both sides have merit",
+            "There are pros and cons",
+            "It depends on various factors",
+            "The answer isn't straightforward",
+            "It varies depending on",
+            "Multiple perspectives exist",
+            
+            // Generic responses
+            "There are several ways",
+            "Here are some options",
+            "Consider the following",
+            "Some possible approaches",
+            "Various methods include",
+            "Different strategies include"
+        ];
+
+        // Em dashes and special punctuation
+        const EM_DASH_CHARS = [
+            '\u2014', // Em dash
+            '\u2013', // En dash
+            '\u2015', // Horizontal bar
+            '\u2212', // Minus sign
+            '\u2796'  // Heavy minus sign
+        ];
+
+        let analysisStats = {};
+        let detectedSources = [];
+
+        function analyzeText() {
+            const inputText = document.getElementById('inputText').value;
+            if (!inputText.trim()) {
+                document.getElementById('outputText').textContent = 'Please enter some text to analyze.';
+                return;
+            }
+
+            let highlightedText = inputText;
+            analysisStats = {
+                totalChars: inputText.length,
+                words: inputText.split(/\s+/).filter(word => word.length > 0).length,
+                nonPrintable: 0,
+                zeroWidth: 0,
+                unicodeSpaces: 0,
+                emDashes: 0,
+                controlChars: 0,
+                llmBuzzwords: 0,
+                urls: 0,
+                placeholders: 0
+            };
+            detectedSources = [];
+
+            // Detect invisible characters
+            for (let char of inputText) {
+                if (INVISIBLE_CHARS[char]) {
+                    const info = INVISIBLE_CHARS[char];
+                    const tooltip = `data-tooltip="${info.name}: ${info.description}"`;
+                    
+                    switch(info.category) {
+                        case 'zero-width':
+                            highlightedText = highlightedText.replaceAll(char, `<span class="highlight-zero-width tooltip" ${tooltip}>[${info.name}]</span>`);
+                            analysisStats.zeroWidth++;
+                            break;
+                        case 'unicode-space':
+                            highlightedText = highlightedText.replaceAll(char, `<span class="highlight-unicode-space tooltip" ${tooltip}>[${info.name}]</span>`);
+                            analysisStats.unicodeSpaces++;
+                            break;
+                        case 'control':
+                            highlightedText = highlightedText.replaceAll(char, `<span class="highlight-control tooltip" ${tooltip}>[${info.name}]</span>`);
+                            analysisStats.controlChars++;
+                            break;
+                        case 'placeholder':
+                            highlightedText = highlightedText.replaceAll(char, `<span class="highlight-placeholder tooltip" ${tooltip}>[${info.name}]</span>`);
+                            analysisStats.placeholders++;
+                            break;
+                        default:
+                            highlightedText = highlightedText.replaceAll(char, `<span class="highlight-non-printable tooltip" ${tooltip}>[${info.name}]</span>`);
+                            analysisStats.nonPrintable++;
+                    }
+                }
+            }
+
+            // Detect em dashes
+            EM_DASH_CHARS.forEach(char => {
+                if (inputText.includes(char)) {
+                    const name = char === '\u2014' ? 'EM DASH' : char === '\u2013' ? 'EN DASH' : 'SPECIAL DASH';
+                    highlightedText = highlightedText.replaceAll(char, `<span class="highlight-em-dash tooltip" data-tooltip="${name}">${char}</span>`);
+                    analysisStats.emDashes++;
+                }
+            });
+
+            // Detect LLM buzzwords
+            LLM_PATTERNS.forEach(pattern => {
+                const regex = new RegExp(`\\b${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi');
+                highlightedText = highlightedText.replace(regex, `<span class="highlight-llm-buzzword tooltip" data-tooltip="LLM Buzzword Pattern">$&</span>`);
+                const matches = inputText.match(regex);
+                if (matches) {
+                    analysisStats.llmBuzzwords += matches.length;
+                }
+            });
+
+            // Detect URLs
+            const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi;
+            const urls = inputText.match(urlRegex);
+            if (urls) {
+                urls.forEach(url => {
+                    detectedSources.push(url);
+                    highlightedText = highlightedText.replace(url, `<span class="highlight-url tooltip" data-tooltip="Detected URL">${url}</span>`);
+                });
+                analysisStats.urls = urls.length;
+            }
+
+            // Detect non-ASCII Unicode characters
+            for (let i = 0; i < inputText.length; i++) {
+                const char = inputText[i];
+                const codePoint = char.codePointAt(0);
+                if (codePoint > 127 && !INVISIBLE_CHARS[char] && !EM_DASH_CHARS.includes(char)) {
+                    if (codePoint > 255) {
+                        const hexCode = codePoint.toString(16).toUpperCase().padStart(4, '0');
+                        if (!highlightedText.includes(`<span class="highlight-non-printable tooltip" data-tooltip="Non-ASCII Unicode: U+${hexCode}">${char}</span>`)) {
+                            highlightedText = highlightedText.replace(char, `<span class="highlight-non-printable tooltip" data-tooltip="Non-ASCII Unicode: U+${hexCode}">${char}</span>`);
+                            analysisStats.nonPrintable++;
+                        }
+                    }
+                }
+            }
+
+            document.getElementById('outputText').innerHTML = highlightedText;
+            updateStatistics();
+            updateSourcesList();
+        }
+
+        function removeHighlights() {
+            const inputText = document.getElementById('inputText').value;
+            let cleanedText = inputText;
+
+            // Remove invisible characters but keep LLM buzzwords highlighted
+            for (let char in INVISIBLE_CHARS) {
+                cleanedText = cleanedText.replaceAll(char, '');
+            }
+
+            // Remove em dashes
+            EM_DASH_CHARS.forEach(char => {
+                cleanedText = cleanedText.replaceAll(char, '-');
+            });
+
+            let highlightedText = cleanedText;
+            
+            // Re-highlight LLM buzzwords only
+            LLM_PATTERNS.forEach(pattern => {
+                const regex = new RegExp(`\\b${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi');
+                highlightedText = highlightedText.replace(regex, `<span class="highlight-llm-buzzword tooltip" data-tooltip="LLM Buzzword Pattern">$&</span>`);
+            });
+
+            document.getElementById('outputText').innerHTML = highlightedText;
+        }
+
+        function clearAll() {
+            document.getElementById('inputText').value = '';
+            document.getElementById('outputText').textContent = 'Analysis results will appear here...';
+            document.getElementById('statisticsGrid').innerHTML = '';
+            document.getElementById('sourcesList').textContent = 'No sources detected yet.';
+            analysisStats = {};
+            detectedSources = [];
+        }
+
+        function copyOutput() {
+            const outputElement = document.getElementById('outputText');
+            const range = document.createRange();
+            range.selectNode(outputElement);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+            
+            try {
+                document.execCommand('copy');
+                alert('Output copied to clipboard!');
+            } catch (err) {
+                // Fallback method
+                navigator.clipboard.writeText(outputElement.textContent).then(() => {
+                    alert('Output copied to clipboard!');
+                }).catch(() => {
+                    alert('Failed to copy to clipboard. Please select and copy manually.');
+                });
+            }
+            
+            window.getSelection().removeAllRanges();
+        }
+
+        function verifyUrls() {
+            const sourcesList = document.getElementById('sourcesList');
+            if (detectedSources.length === 0) {
+                sourcesList.innerHTML = '<div class="source-item error">No URLs detected to verify.</div>';
+                return;
+            }
+
+            sourcesList.innerHTML = '<div class="source-item">Verifying URLs...</div>';
+            
+            let verifiedHtml = '';
+            detectedSources.forEach((url, index) => {
+                // Basic URL validation
+                try {
+                    const urlObj = new URL(url.startsWith('http') ? url : 'http://' + url);
+                    verifiedHtml += `<div class="source-item verified">${index + 1}. ✅ ${url} - Valid format</div>`;
+                } catch (e) {
+                    verifiedHtml += `<div class="source-item error">${index + 1}. ❌ ${url} - Invalid format</div>`;
+                }
+            });
+
+            setTimeout(() => {
+                sourcesList.innerHTML = verifiedHtml;
+            }, 1000);
+        }
+
+        function copySources() {
+            if (detectedSources.length === 0) {
+                alert('No sources detected to copy.');
+                return;
+            }
+
+            const sourcesText = detectedSources.map((url, index) => `${index + 1}. ${url}`).join('\n');
+            navigator.clipboard.writeText(sourcesText).then(() => {
+                alert('Sources copied to clipboard!');
+            }).catch(() => {
+                alert('Failed to copy sources. Please copy manually from the sources section.');
+            });
+        }
+
+        function updateStatistics() {
+            const statsGrid = document.getElementById('statisticsGrid');
+            statsGrid.innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.totalChars}</div>
+                    <div class="stat-label">Total Characters</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.words}</div>
+                    <div class="stat-label">Word Count</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.nonPrintable}</div>
+                    <div class="stat-label">Non-Printable</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.zeroWidth}</div>
+                    <div class="stat-label">Zero-Width</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.unicodeSpaces}</div>
+                    <div class="stat-label">Unicode Spaces</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.emDashes}</div>
+                    <div class="stat-label">Em Dashes</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.controlChars}</div>
+                    <div class="stat-label">Control Characters</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.llmBuzzwords}</div>
+                    <div class="stat-label">LLM Buzzwords</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.urls}</div>
+                    <div class="stat-label">URLs Detected</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">${analysisStats.placeholders}</div>
+                    <div class="stat-label">Placeholder Characters</div>
+                </div>
+            `;
+        }
+
+        function updateSourcesList() {
+            const sourcesList = document.getElementById('sourcesList');
+            if (detectedSources.length === 0) {
+                sourcesList.textContent = 'No sources detected.';
+                return;
+            }
+
+            let sourcesHtml = '';
+            detectedSources.forEach((source, index) => {
+                sourcesHtml += `<div class="source-item">${index + 1}. ${source}</div>`;
+            });
+            
+            sourcesList.innerHTML = sourcesHtml;
+        }
+
+        // Add sample data on load
+        window.addEventListener('load', function() {
+            const sampleText = `This is a sample text with various hidden characters.
+It contains invisible‌ zero-width characters and ​ zero-width spaces.
+There are also em dashes — and en dashes – hidden in the text.
+Additionally, it's important to note that this text may contain typical LLM phrases.
+As an AI language model, I don't have personal opinions about this matter.
+Furthermore, you might find URLs like https://github.com/BurninLeo/see-non-printable-characters.
+In conclusion, this demonstrates the tool's capabilities effectively.`;
+            
+            document.getElementById('inputText').value = sampleText;
+        });
+    </script>
+</body>
+</html>
